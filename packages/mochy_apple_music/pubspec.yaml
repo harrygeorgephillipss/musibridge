@@ -1,0 +1,31 @@
+name: mochy_apple_music
+description: Apple Music module for Mochy — catalogue, library, playlists and official MusicKit playback on Android, behind Mochy's unified player interface.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.3
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cached_network_image: ^4.1.1
+  cloud_functions: ^7.1.0
+  collection: ^1.19.1
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
+  xml: ^7.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  shared_preferences_platform_interface: ^2.4.2
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mochy.apple_music
+        pluginClass: MochyAppleMusicPlugin
