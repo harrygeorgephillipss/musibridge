@@ -86,7 +86,7 @@ class LibraryScreen extends StatelessWidget {
                     : Padding(
                         padding: const EdgeInsets.only(bottom: AmTheme.sectionGap),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const SectionHeader(title: 'Favourites', subtitle: 'In heavy rotation'),
+                          const SectionHeader(title: 'Heavy Rotation'),
                           CardShelf(items: items),
                         ]),
                       ),

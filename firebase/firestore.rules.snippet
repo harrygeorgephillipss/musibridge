@@ -7,7 +7,9 @@ rules_version = '2';
 //    (flutter_secure_storage) and is forwarded per request to the callable proxy;
 //  - search history and audio preferences are kept on-device.
 //
-// Merge the block below into Mochy's existing rules rather than replacing them.
+// NOT a deployable ruleset: firebase.json doesn't reference it, on purpose.
+// Copy the inner `match /users/{uid}/appleMusic/...` block into Mochy's existing
+// firestore.rules. Deploying this file alone would replace all of Mochy's rules.
 // It explicitly denies client access to a reserved path so that a future change
 // cannot accidentally start persisting Apple tokens there without a rules review.
 service cloud.firestore {

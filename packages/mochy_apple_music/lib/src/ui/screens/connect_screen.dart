@@ -84,9 +84,31 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 future: _caps,
                 builder: (context, snap) {
                   final caps = snap.data;
-                  if (caps == null || caps.sdkAvailable) return const SizedBox.shrink();
-                  return _warning(t, 'This build of Mochy doesn’t include Apple’s MusicKit SDK, so sign-in and playback aren’t available. '
-                      'Browsing the catalogue still works.');
+                  if (caps == null) return const SizedBox.shrink();
+                  if (!caps.sdkAvailable) {
+                    return _warning(t, 'This build of Mochy doesn’t include Apple’s MusicKit SDK, so sign-in and playback aren’t available. '
+                        'Browsing the catalogue still works.');
+                  }
+                  if (caps.appleMusicAppInstalled == false) {
+                    return Column(children: [
+                      _warning(t, 'Install the Apple Music app from Google Play first. Apple’s sign-in on Android runs inside it.'),
+                      const SizedBox(height: 8),
+                      PillButton(
+                        label: 'Get Apple Music',
+                        icon: Icons.open_in_new_rounded,
+                        filled: false,
+                        expand: true,
+                        onPressed: () async {
+                          try {
+                            await module.native.openAppleMusicApp();
+                          } on AppleMusicException catch (e) {
+                            if (context.mounted) showAmSnack(context, e.message);
+                          }
+                        },
+                      ),
+                    ]);
+                  }
+                  return const SizedBox.shrink();
                 },
               ),
               if (error != null) _warning(t, error.message),
