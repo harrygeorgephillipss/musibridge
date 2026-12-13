@@ -59,7 +59,8 @@ class AppleMusicProvider implements MusicProvider {
         notes: [
           if (_nativeCaps?.queueInsertion != true)
             'Play Next and Add to Queue rebuild Apple’s queue; the current song continues from the same position after a brief pause.',
-          'Removing or reordering songs rebuilds Apple’s queue; the current song continues from the same position after a brief pause.',
+          if (_nativeCaps?.queueEditing != true)
+            'Removing or reordering songs rebuilds Apple’s queue; the current song continues from the same position after a brief pause.',
         ],
       );
 
@@ -219,8 +220,13 @@ class AppleMusicProvider implements MusicProvider {
     final q = _snapshot.queue;
     if (queueIndex < 0 || queueIndex >= q.length) return;
     await _guardStart();
-    // The SDK has no verified "jump to item" call; re-prepare the queue as shown,
-    // starting at the chosen song. Shown order is kept, so shuffle is not re-applied.
+    if (_nativeCaps?.queueEditing == true) {
+      _emit(_snapshot.copyWith(index: queueIndex, position: Duration.zero, status: PlaybackStatus.loading));
+      await _native.skipToIndex(queueIndex);
+      return;
+    }
+    // Without queue editing, re-prepare the queue as shown, starting at the
+    // chosen song. Shown order is kept, so shuffle is not re-applied.
     _emit(_snapshot.copyWith(index: queueIndex, position: Duration.zero, status: PlaybackStatus.loading));
     await _native.playSongs([for (final t in q) t.id], startIndex: queueIndex);
   }
@@ -252,6 +258,10 @@ class AppleMusicProvider implements MusicProvider {
     if (queueIndex < 0 || queueIndex >= q.length || queueIndex == _snapshot.index) {
       throw const UnsupportedPlaybackOperation('The song that is playing can’t be removed from the queue.');
     }
+    if (_nativeCaps?.queueEditing == true) {
+      await _native.removeAt(queueIndex);
+      return;
+    }
     q.removeAt(queueIndex);
     await _rebuild(q, queueIndex < _snapshot.index ? _snapshot.index - 1 : _snapshot.index);
   }
@@ -260,6 +270,10 @@ class AppleMusicProvider implements MusicProvider {
   Future<void> move(int from, int to) async {
     final q = [..._snapshot.queue];
     if (from < 0 || from >= q.length || to < 0 || to >= q.length || from == to) return;
+    if (_nativeCaps?.queueEditing == true) {
+      await _native.moveItem(from, to);
+      return;
+    }
     final currentId = _snapshot.current?.id;
     final item = q.removeAt(from);
     q.insert(to, item);
@@ -271,6 +285,13 @@ class AppleMusicProvider implements MusicProvider {
   Future<void> clearUpNext() async {
     final i = _snapshot.index;
     if (i < 0) return;
+    if (_nativeCaps?.queueEditing == true) {
+      // Remove from the end so earlier positions stay valid.
+      for (var k = _snapshot.queue.length - 1; k > i; k--) {
+        await _native.removeAt(k);
+      }
+      return;
+    }
     await _rebuild(_snapshot.queue.sublist(0, i + 1), i);
   }
 

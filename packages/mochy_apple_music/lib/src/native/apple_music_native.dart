@@ -76,6 +76,12 @@ class AppleMusicNative {
   Future<void> insertSongs(List<String> catalogIds, {required bool afterCurrent}) =>
       _invoke<void>('insertSongs', {'ids': catalogIds, 'afterCurrent': afterCurrent});
 
+  /// Jumps to, removes or moves items of Apple's queue by position.
+  /// Only available when [NativeCapabilities.queueEditing] is true.
+  Future<void> skipToIndex(int index) => _invoke<void>('skipToIndex', {'index': index});
+  Future<void> removeAt(int index) => _invoke<void>('removeAt', {'index': index});
+  Future<void> moveItem(int from, int to) => _invoke<void>('moveItem', {'from': from, 'to': to});
+
   Future<Map<String, Object?>> state() async =>
       (await _invoke<Map<Object?, Object?>>('getState') ?? const {}).map((k, v) => MapEntry(k.toString(), v));
 
@@ -133,16 +139,23 @@ class NativeCapabilities {
     required this.sdkAvailable,
     required this.queueInsertion,
     required this.stationPlayback,
+    this.queueEditing = false,
     this.appleMusicAppInstalled,
   });
 
   /// Apple's MusicKit AARs were bundled into this build.
   final bool sdkAvailable;
 
-  /// The bundled SDK exposes queue insertion (probed at runtime, see QueueInserter.kt).
+  /// Apple's controller accepts `addQueueItems` (it reports
+  /// `canAppendToPlaybackQueue`/`canPrependToPlaybackQueue` and the method links).
   final bool queueInsertion;
 
-  /// The bundled SDK exposes a station media item type (probed at runtime).
+  /// Apple's controller can jump to, remove and move queue items by queue id
+  /// (it reports `canEditPlaybackQueue` and the methods link).
+  final bool queueEditing;
+
+  /// Apple's Android SDK has no station media item type, so this is false
+  /// unless a future SDK adds one and the native layer is updated for it.
   final bool stationPlayback;
 
   /// Whether the Apple Music Android app is installed (its sign-in flow uses it).
@@ -152,6 +165,7 @@ class NativeCapabilities {
         sdkAvailable: m['sdkAvailable'] == true,
         queueInsertion: m['queueInsertion'] == true,
         stationPlayback: m['stationPlayback'] == true,
+        queueEditing: m['queueEditing'] == true,
         appleMusicAppInstalled: m['appleMusicAppInstalled'] as bool?,
       );
 }

@@ -1,5 +1,5 @@
-group = "app.mochy.mochy_apple_music"
-version = "1.0-SNAPSHOT"
+group = "app.mochy.apple_music"
+version = "1.0.0"
 
 buildscript {
     val kotlinVersion = "2.4.20"
@@ -25,8 +25,19 @@ plugins {
     id("com.android.library")
 }
 
+// Apple's MusicKit AARs: android/musickit-sdk/*.aar, or the folder named by the
+// Gradle property `mochyMusicKitDir` (e.g. in the host app's gradle.properties).
+val musicKitDir: File = (findProperty("mochyMusicKitDir") as String?)?.let { file(it) } ?: file("musickit-sdk")
+val musicKitAars: List<File> = musicKitDir.listFiles { f -> f.isFile && f.extension == "aar" }?.sortedBy { it.name }.orEmpty()
+val hasMusicKit = musicKitAars.isNotEmpty()
+
+logger.lifecycle(
+    if (hasMusicKit) "mochy_apple_music: building with Apple MusicKit SDK (${musicKitAars.joinToString { it.name }})"
+    else "mochy_apple_music: Apple MusicKit SDK not found in $musicKitDir; Apple Music sign-in and playback are disabled in this build",
+)
+
 android {
-    namespace = "app.mochy.mochy_apple_music"
+    namespace = "app.mochy.apple_music"
 
     compileSdk = 36
 
@@ -37,31 +48,13 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("src/main/kotlin")
-        }
-        getByName("test") {
-            java.srcDirs("src/test/kotlin")
+            java.srcDirs("src/main/kotlin", if (hasMusicKit) "src/musickit/kotlin" else "src/nomusickit/kotlin")
         }
     }
 
     defaultConfig {
         minSdk = 24
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            all {
-                it.useJUnitPlatform()
-
-                it.outputs.upToDateWhen { false }
-
-                it.testLogging {
-                    events("passed", "skipped", "failed", "standardOut", "standardError")
-                    showStandardStreams = true
-                }
-            }
-        }
+        consumerProguardFiles("proguard-rules.pro")
     }
 }
 
@@ -72,5 +65,10 @@ kotlin {
 }
 
 dependencies {
-    testImplementation("org.jetbrains.kotlin:kotlin-test")
+    // Libraries can't depend on local AARs directly, so compile against the
+    // classes inside them. The host app packages the AARs themselves
+    // (implementation(files(...)) in its app module; see docs/SETUP.md).
+    musicKitAars.forEach { aar ->
+        compileOnly(zipTree(aar).matching { include("classes.jar") })
+    }
 }

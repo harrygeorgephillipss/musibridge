@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mochy_am_app_name">Apple Music</string>
+    <string name="mochy_am_channel_name">Apple Music playback</string>
+    <string name="mochy_am_play">Play</string>
+    <string name="mochy_am_pause">Pause</string>
+    <string name="mochy_am_next">Next</string>
+    <string name="mochy_am_previous">Previous</string>
+</resources>

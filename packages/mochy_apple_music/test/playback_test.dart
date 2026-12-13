@@ -118,8 +118,7 @@ void main() {
     );
     expect(s.positionAt(t0.add(const Duration(seconds: 1))), const Duration(seconds: 11));
     expect(s.positionAt(t0.add(const Duration(seconds: 5))), const Duration(seconds: 12));
-    expect(s.copyWith(status: PlaybackStatus.paused, updatedAt: t0).positionAt(t0.add(const Duration(seconds: 5))),
-        const Duration(seconds: 10));
+    expect(s.copyWith(status: PlaybackStatus.paused, updatedAt: t0).positionAt(t0.add(const Duration(seconds: 5))), const Duration(seconds: 10));
   });
 
   group('AppleMusicProvider ↔ native protocol', () {
@@ -129,18 +128,20 @@ void main() {
     late StreamController<Object?> nativeEvents;
     var metered = false;
     var queueInsertion = false;
+    var queueEditing = false;
 
     setUp(() {
       calls.clear();
       metered = false;
       queueInsertion = false;
+      queueEditing = false;
       nativeEvents = StreamController<Object?>.broadcast();
       SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(methods, (c) async {
         calls.add(c);
         return switch (c.method) {
-          'getCapabilities' => {'sdkAvailable': true, 'queueInsertion': queueInsertion, 'stationPlayback': false},
+          'getCapabilities' => {'sdkAvailable': true, 'queueInsertion': queueInsertion, 'stationPlayback': false, 'queueEditing': queueEditing},
           'getState' => <String, Object?>{},
           'isActiveNetworkMetered' => metered,
           _ => null,
@@ -148,9 +149,11 @@ void main() {
       });
       messenger.setMockStreamHandler(
         events,
-        MockStreamHandler.inline(onListen: (args, sink) {
-          nativeEvents.stream.listen(sink.success);
-        }),
+        MockStreamHandler.inline(
+          onListen: (args, sink) {
+            nativeEvents.stream.listen(sink.success);
+          },
+        ),
       );
     });
 
@@ -165,16 +168,18 @@ void main() {
       return p;
     }
 
-    List<MochyTrack> songs(int n) => [
-          for (var i = 0; i < n; i++)
-            (AppleResource.from(song('$i', name: 'S$i')) as AppleTrack).toMochyTrack(),
-        ];
+    List<MochyTrack> songs(int n) => [for (var i = 0; i < n; i++) (AppleResource.from(song('$i', name: 'S$i')) as AppleTrack).toMochyTrack()];
 
     test('plays catalogue ids through MusicKit', () async {
       final p = await provider();
       await p.playQueue(songs(3), startIndex: 1);
       final play = calls.lastWhere((c) => c.method == 'playSongs');
-      expect(play.arguments, {'ids': ['0', '1', '2'], 'startIndex': 1, 'shuffle': false, 'playWhenReady': true});
+      expect(play.arguments, {
+        'ids': ['0', '1', '2'],
+        'startIndex': 1,
+        'shuffle': false,
+        'playWhenReady': true,
+      });
       expect(p.snapshot.status, PlaybackStatus.loading);
       expect(p.snapshot.current!.title, 'S1');
     });
@@ -206,14 +211,44 @@ void main() {
       expect(p.snapshot.position, const Duration(milliseconds: 1500));
     });
 
+    test('uses Apple’s own queue editing when the SDK supports it', () async {
+      queueEditing = true;
+      queueInsertion = true;
+      final p = await provider();
+      await p.playQueue(songs(4));
+      nativeEvents.add({
+        'event': 'state',
+        'status': 'playing',
+        'index': 0,
+        'queue': [
+          for (var i = 0; i < 4; i++) {'id': '$i'},
+        ],
+      });
+      await Future<void>.delayed(Duration.zero);
+      calls.clear();
+      await p.skipTo(2);
+      await p.removeAt(3);
+      await p.move(1, 2);
+      await p.clearUpNext();
+      final ops = calls.where((c) => c.method != 'isActiveNetworkMetered').toList();
+      expect(ops.map((c) => c.method), ['skipToIndex', 'removeAt', 'moveItem', 'removeAt']);
+      expect(ops[0].arguments, {'index': 2});
+      expect(ops[2].arguments, {'from': 1, 'to': 2});
+      expect([for (final c in ops.skip(3)) (c.arguments as Map)['index']], [3], reason: 'after skipping to index 2 only the last song is up next');
+      expect(calls.where((c) => c.method == 'playSongs'), isEmpty, reason: 'no queue rebuild needed');
+      expect(p.capabilities.notes, isEmpty);
+    });
+
     test('blocks playback on mobile data when the user turned it off', () async {
       final p = await provider();
       final settings = await AudioSettings.load();
       await settings.setAllowCellularStreaming(false);
       final blocked = AppleMusicProvider(native: AppleMusicNative(), settings: settings, ensureAuthorized: () async {});
       metered = true;
-      await expectLater(blocked.playQueue(songs(1)),
-          throwsA(isA<AppleMusicException>().having((e) => e.kind, 'kind', AppleMusicErrorKind.cellularBlocked)));
+      await expectLater(
+        blocked.playQueue(songs(1)),
+        throwsA(isA<AppleMusicException>().having((e) => e.kind, 'kind', AppleMusicErrorKind.cellularBlocked)),
+      );
       expect(calls.where((c) => c.method == 'playSongs'), isEmpty);
       await p.dispose();
     });
@@ -226,7 +261,9 @@ void main() {
         'status': 'paused',
         'positionMs': 42000,
         'index': 1,
-        'queue': [for (var i = 0; i < 4; i++) {'id': '$i'}],
+        'queue': [
+          for (var i = 0; i < 4; i++) {'id': '$i'},
+        ],
       });
       await Future<void>.delayed(Duration.zero);
       await p.removeAt(3);
@@ -251,7 +288,10 @@ void main() {
       await p.playQueue(songs(1));
       await p.insertNext(songs(2));
       expect(calls.last.method, 'insertSongs');
-      expect(calls.last.arguments, {'ids': ['0', '1'], 'afterCurrent': true});
+      expect(calls.last.arguments, {
+        'ids': ['0', '1'],
+        'afterCurrent': true,
+      });
       expect(p.capabilities.notes.any((n) => n.startsWith('Play Next')), isFalse);
     });
 
