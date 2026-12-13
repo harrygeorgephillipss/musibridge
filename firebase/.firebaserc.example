@@ -1,0 +1,5 @@
+{
+  "projects": {
+    "default": "YOUR-MOCHY-FIREBASE-PROJECT-ID"
+  }
+}

@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Mochy · Apple Music module
+//
+// The Apple Music module stores NOTHING in Firestore:
+//  - the Music User Token lives only in Android encrypted storage on the device
+//    (flutter_secure_storage) and is forwarded per request to the callable proxy;
+//  - search history and audio preferences are kept on-device.
+//
+// Merge the block below into Mochy's existing rules rather than replacing them.
+// It explicitly denies client access to a reserved path so that a future change
+// cannot accidentally start persisting Apple tokens there without a rules review.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/appleMusic/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
