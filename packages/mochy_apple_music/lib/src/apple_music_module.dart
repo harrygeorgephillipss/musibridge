@@ -102,6 +102,9 @@ class AppleMusicScope extends InheritedWidget {
 
   final AppleMusicModule module;
 
+  static AppleMusicModule? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppleMusicScope>()?.module;
+
   static AppleMusicModule of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppleMusicScope>();
     assert(scope != null, 'AppleMusicScope is missing above this widget.');

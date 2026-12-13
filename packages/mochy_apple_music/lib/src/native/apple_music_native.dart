@@ -82,6 +82,9 @@ class AppleMusicNative {
   Future<AudioOutputInfo> audioOutput() async =>
       AudioOutputInfo.from(await _invoke<Map<Object?, Object?>>('getAudioOutput') ?? const {});
 
+  /// Opens the Apple Music app (or its Google Play listing if not installed).
+  Future<void> openAppleMusicApp() => _invoke<void>('openAppleMusicApp');
+
   Future<bool> isActiveNetworkMetered() async => await _invoke<bool>('isActiveNetworkMetered') ?? false;
 
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {

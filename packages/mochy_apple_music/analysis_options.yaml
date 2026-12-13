@@ -7,6 +7,12 @@ analyzer:
   language:
     strict-casts: true
     strict-raw-types: true
+  errors:
+    # Flutter 3.47+ deprecates `package:flutter/material.dart` (moving to
+    # material_ui) and 3.41+ deprecates `onReorder`. The module keeps the
+    # long-standing APIs so it builds with the Flutter version the host app
+    # already uses. Re-enable when the host app moves to material_ui.
+    deprecated_member_use: ignore
 
 linter:
   rules:
